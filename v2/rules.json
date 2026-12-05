@@ -1,5 +1,5 @@
 {
-  "version": "booked_calls.v2.18-verified-vp-reassignment",
+  "version": "booked_calls.v2.18-verified-vp-reassignment-facebook",
   "timezone": "America/Los_Angeles",
   "repeat_days": 30,
   "repeat_boundary": "A new qualifying credit is eligible only when scheduled-start time is strictly more than 720 elapsed hours after the prior non-canceled meeting.",
@@ -507,6 +507,7 @@
     "Anthony IG",
     "Anthony X",
     "Direct Traffic",
+    "Facebook",
     "GoHighLevel",
     "Google Ads",
     "Instagram",
@@ -573,10 +574,13 @@
     "website": "Website",
     "web": "Website"
   },
-  "source_medium_overrides": {},
+  "source_medium_overrides": {
+    "facebook": {"organic": "Facebook"}
+  },
   "resource_tag_map": {},
   "contact_utm_fields": {
-    "source": "cf_HA1ayKpXNvIKtmfTfLKWTZoEdBrpq5M35d19GinU5on"
+    "source": "cf_HA1ayKpXNvIKtmfTfLKWTZoEdBrpq5M35d19GinU5on",
+    "medium": "cf_3csfRoal7yTIJBIBTZf0wJOVTypxE7nMyx6mq9Y0x5f"
   },
   "provenance": {
     "title_authority": "User-specified current update_field.py SCRAPER_TITLE_MAP, plus user-specified Ariella Horizon",
