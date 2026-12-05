@@ -15,6 +15,7 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, time as day_time, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs
 from zoneinfo import ZoneInfo
 
 import requests
@@ -201,12 +202,12 @@ def fetch_lead(reader: CloseReader, lead_id: str) -> dict[str, Any]:
 
 
 def fetch_contacts(reader: CloseReader, lead_id: str) -> list[dict[str, Any]]:
-    fields = f"id,custom.{RULES['contact_utm_fields']['source']},custom.{UTM_CAMPAIGN_FIELD},custom.{UTM_CONTENT_FIELD}"
+    fields = f"id,custom.{RULES['contact_utm_fields']['source']},custom.{RULES['contact_utm_fields']['medium']},custom.{UTM_CAMPAIGN_FIELD},custom.{UTM_CONTENT_FIELD}"
     return reader.pages("contact/", {"lead_id": lead_id, "_fields": fields})
 
 
 def fetch_contacts_created_in_window(reader: CloseReader, start_utc: str, end_utc: str) -> list[dict[str, Any]]:
-    fields = f"id,lead_id,date_created,custom.{RULES['contact_utm_fields']['source']},custom.{UTM_CAMPAIGN_FIELD},custom.{UTM_CONTENT_FIELD}"
+    fields = f"id,lead_id,date_created,custom.{RULES['contact_utm_fields']['source']},custom.{RULES['contact_utm_fields']['medium']},custom.{UTM_CAMPAIGN_FIELD},custom.{UTM_CONTENT_FIELD}"
     start = datetime.fromisoformat(start_utc.replace("Z", "+00:00"))
     end = datetime.fromisoformat(end_utc.replace("Z", "+00:00"))
     cursor = start
@@ -224,26 +225,34 @@ def fetch_contacts_created_in_window(reader: CloseReader, start_utc: str, end_ut
     return list(result.values())
 
 
+def contact_origins(contacts: list[dict[str, Any]]) -> set[str | None]:
+    fields = RULES["contact_utm_fields"]
+    origins = set()
+    for contact in contacts:
+        raw = custom(contact, fields["source"])
+        if not raw:
+            continue
+        source, *query = re.split(r"[&?]", raw.casefold(), maxsplit=1)
+        target = RULES["utm_source_map"].get(source)
+        overrides = RULES["source_medium_overrides"].get(source)
+        if overrides:
+            medium = (custom(contact, fields["medium"]) or "").casefold()
+            if not medium and query:
+                medium = parse_qs(query[0]).get("utm_medium", [""])[0]
+            target = overrides.get(medium, target)
+        origins.add(target)
+    return origins
+
+
 def source_resolve(lead: dict[str, Any], contacts: list[dict[str, Any]]) -> tuple[str, str]:
     labels = {label.casefold(): label for label in RULES["marketing_sources"]}
     for key, basis in (("original_source", "original_source"), ("funnel", "lead_funnel_origin")):
         current = lead.get(key)
         if current and current.casefold() in labels:
             return labels[current.casefold()], basis
-    recognized: set[str] = set()
-    unknown = False
-    for contact in contacts:
-        raw = custom(contact, RULES["contact_utm_fields"]["source"])
-        if not raw:
-            continue
-        key = raw.casefold().split("&", 1)[0].split("?", 1)[0]
-        resolved = RULES["utm_source_map"].get(key)
-        if resolved:
-            recognized.add(resolved)
-        else:
-            unknown = True
-    if len(recognized) == 1 and not unknown:
-        return next(iter(recognized)), "contact_utm_origin"
+    origins = contact_origins(contacts)
+    if len(origins) == 1 and None not in origins:
+        return next(iter(origins)), "contact_utm_origin"
     return "Unknown (Needs Review)", "unresolved_contact_origins"
 
 
@@ -253,19 +262,12 @@ def attribution_review(lead: dict[str, Any], contacts: list[dict[str, Any]]) -> 
     if channel != "Unknown (Needs Review)":
         return None, None
 
-    source_values = set()
-    for contact in contacts:
-        raw = custom(contact, RULES["contact_utm_fields"]["source"])
-        if raw:
-            source_values.add(raw.casefold().split("&", 1)[0].split("?", 1)[0])
-    if not source_values:
+    origins = contact_origins(contacts)
+    if not origins:
         return "unrecoverable_under_v2_rules", "no_utm_source_value"
-
-    mapped = {RULES["utm_source_map"][value] for value in source_values if value in RULES["utm_source_map"]}
-    unmapped = source_values - RULES["utm_source_map"].keys()
-    if len(mapped) > 1:
+    if len(origins - {None}) > 1:
         reason = "conflicting_mapped_sources"
-    elif mapped and unmapped:
+    elif len(origins) > 1:
         reason = "mapped_and_unmapped_source_values"
     else:
         reason = "utm_source_value_not_in_approved_map"
