@@ -2,6 +2,8 @@
 import argparse,json
 from pathlib import Path
 
+PUBLICATION_ROOT = 'https://aims-product.github.io/rep-dashboard/shared/'
+
 HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DASHBOARD_TITLE</title><style>html,body{margin:0;height:100%;font-family:system-ui;background:#f7f9fb}iframe{width:100%;height:100%;border:0}#status{padding:24px}</style></head><body><div id="status" role="status">Loading the shared reporting snapshot…</div><iframe id="dashboard" title="DASHBOARD_TITLE" hidden></iframe><script>
 (async()=>{
  const root=PUBLICATION_ROOT, file=FILE_NAME;
@@ -31,4 +33,4 @@ def install(output,publication_root,surface='mtd'):
     Path(output).write_text(text)
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,default=Path(__file__).with_name('index.html'));p.add_argument('--surface',choices=['mtd','manager'],default='mtd');p.add_argument('--publication-root',default='https://aims-product.github.io/rep-dashboard/shared/');a=p.parse_args();install(a.output,a.publication_root,a.surface)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,default=Path(__file__).with_name('index.html'));p.add_argument('--surface',choices=['mtd','manager'],default='mtd');p.add_argument('--publication-root',default=PUBLICATION_ROOT);a=p.parse_args();install(a.output,a.publication_root,a.surface)

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YouTube agency dashboard · $month</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --canvas: #f4f6f9;
+      --paper: #fff;
+      --ink: #151b2f;
+      --subtle: #505b72;
+      --rule: #dce2ee;
+      --accent: #4f46e5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    main { width: min(52rem, calc(100% - 2rem)); margin: 3.5rem auto; }
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: .75rem 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.75rem;
+      padding-left: 1.125rem;
+      border-left: .25rem solid var(--accent);
+    }
+    h1 { margin: 0; font-size: clamp(1.6rem, 4.5vw, 2.5rem); line-height: 1.15; letter-spacing: -.035em; }
+    header p { margin: .45rem 0 0; color: var(--subtle); }
+    .status { color: #3930a4; background: #eae8ff; padding: .25rem .65rem; border-radius: .375rem; font-size: .875rem; font-weight: 650; }
+    section { border: 1px solid var(--rule); border-radius: .75rem; background: var(--paper); overflow: hidden; }
+    h2 { margin: 0; padding: 1.125rem 1.25rem .85rem; font-size: 1.125rem; }
+    table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+    th, td { padding: .85rem 1.25rem; border-top: 1px solid var(--rule); text-align: left; }
+    thead th { color: var(--subtle); background: #f8f9fc; font-size: .875rem; font-weight: 600; }
+    tbody th { font-weight: 650; }
+    th:not(:first-child), td { text-align: right; }
+    tbody td:nth-child(2) { font-size: 1.125rem; font-weight: 650; white-space: nowrap; }
+    small { display: block; color: var(--subtle); font-size: .8rem; font-weight: 400; }
+    .empty, footer { margin: 1rem 1.25rem; color: var(--subtle); font-size: .875rem; }
+    footer { margin-left: 0; }
+    footer p { margin: .35rem 0; }
+    @media (max-width: 32rem) {
+      main { margin-block: 2rem; }
+      th, td { padding-inline: .75rem; }
+      h2 { padding-inline: .75rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>YouTube agency dashboard</h1>
+        <p>$period · Month to date</p>
+      </div>
+      <span class="status">$status</span>
+    </header>
+    <section aria-labelledby="funnel">
+      <h2 id="funnel">Organic YouTube funnel</h2>
+      $empty
+      <table aria-labelledby="funnel">
+        <thead><tr><th scope="col">Metric</th><th scope="col">Total</th><th scope="col">Rate</th></tr></thead>
+        <tbody>
+          $rows
+        </tbody>
+      </table>
+    </section>
+    <footer>
+      <p>Rates use calls occurred as the denominator.</p>
+      <p>Source cutoff $cutoff · MTD V2</p>
+    </footer>
+  </main>
+</body>
+</html>

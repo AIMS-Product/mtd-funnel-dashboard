@@ -4,6 +4,8 @@ Live dashboard tracking month-to-date funnel performance across Close CRM — bo
 
 **Live:** `stephenolivas.github.io/mtd-funnel-dashboard/`
 
+[YouTube agency dashboard instructions](v2/README.md#youtube-agency-dashboard)
+
 ---
 
 ## What It Tracks

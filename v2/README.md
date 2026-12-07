@@ -1,5 +1,19 @@
 # MTD Funnel V2
 
+## YouTube agency dashboard
+
+Run `python3 v2/youtube_agency.py` from the repository root and open the printed
+HTML path. The command checks the latest accepted MTD V2 release and writes a
+standalone report to `v2/public/youtube-agency.html`. The report shows organic
+YouTube leads, bookings, occurred and shown calls, qualified leads, wins, and
+revenue. Show, qualification, and close rates use calls occurred, and the footer
+shows the source cutoff in Pacific time.
+
+Use `--snapshot /path/to/mtd.json` to render a saved monthly aggregate offline,
+or `--output /path/to/dashboard.html` to choose the file location. The default
+output is ignored by Git. The HTML contains only the displayed channel totals
+and reporting dates. Keep generated reports in the intended audience's workspace.
+
 November 15 adds the approved Katie/Aspire, Luke Eyouni/Odyssey and
 Christine/Waypoint mappings. The established team report shares these V2 rules.
 
