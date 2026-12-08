@@ -31,7 +31,8 @@ def presentation_namespace(*, outcomes=False):
         warnings.filterwarnings('ignore', category=SyntaxWarning, message='.*invalid escape sequence.*')
         tree = ast.parse(source.read_text())
     namespace = dict(calendar=calendar, re=re, json=json, datetime=datetime,
-                     date=date, timedelta=timedelta, Path=Path, PACIFIC=PACIFIC)
+                     date=date, timedelta=timedelta, Path=Path, PACIFIC=PACIFIC,
+                     booking_text=booking_text)
     for node in tree.body:
         if isinstance(node, ast.Assign):
             for target in node.targets:
@@ -54,6 +55,8 @@ def legacy_metrics(row):
     metrics = {key: row.get(key, 0) for key in ('leads_created', 'showed', 'qualified', 'revenue')} | {
         'booked': row['bookings'], 'closed': row['closed_won'],
     }
+    if 'marketing' in row:
+        metrics['marketing_booked'] = row['marketing']
     for field, alias in [('occurred_calls', 'occurred'), ('no_shows', 'no_shows'), ('unresolved_calls', 'unresolved')]:
         if field in row:
             metrics[alias] = row[field]
@@ -75,7 +78,7 @@ def adapter(data, ui):
         # Setter rows use the same existing expansion and row styling as campaigns.
         for row in channel.get('setters', []):
             if row['lane2'] or row['social_dms']:
-                children[escape('Setter · ' + row['value'])] = legacy_metrics(row)
+                children[escape('Setter · ' + row['value'])] = {**legacy_metrics(row), 'setter_breakdown': True}
         details[name] = children
         packages[name] = {escape(row['value']): {'count': row['closed_won'], 'revenue': row['revenue']} for row in channel['packages']}
     # Preserve the current UI's empty excluded row without excluding any V2 credit.
@@ -144,16 +147,26 @@ def booking_breakdown(row):
     return f"Marketing {row['marketing']:,} · Lane 2 {row['lane2']:,} · Social DMs {row['social_dms']:,}"
 
 
+def booking_text(all_bookings, marketing_only):
+    """Render a value and its alternate without adding private inputs to the page."""
+    return (f'<span data-marketing-text="{escape(str(marketing_only))}">'
+            f'{escape(str(all_bookings))}</span>')
+
+
 def add_booking_breakdowns(html, data, ui):
     """Display the saved V2 booking credits inside the original KPI and source rows."""
+    def breakdown(row):
+        text = booking_breakdown(row)
+        return booking_text(text, f"Marketing {row['marketing']:,}") if 'occurred_calls' in data['totals'] else text
+
     booked_subtext = '<div class="kpi-sub">new first calls MTD</div>'
     html = html.replace(booked_subtext, booked_subtext +
-                        f'<div class="kpi-sub">{booking_breakdown(data["totals"])}</div>', 1)
+                        f'<div class="kpi-sub">{breakdown(data["totals"])}</div>', 1)
     for channel in data['channels']:
         name = escape(channel['channel'])
         marker = f'<span class="chevron" id="chev-{ui["funnel_slug"](name)}">›</span>{name}'
         subtext = ('<div style="font-size:11px; font-weight:400; color:var(--muted2); margin-left:16px;">'
-                   + booking_breakdown(channel) + '</div>')
+                   + breakdown(channel) + '</div>')
         html = html.replace(marker, marker + subtext, 1)
     return html
 

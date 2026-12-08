@@ -12,6 +12,7 @@ def build_funnel_rows(funnel_data, funnel_totals, goals=None, day_of_month=1, da
     def funnel_row_html(funnel):
         t   = funnel_totals.get(funnel, {})
         bo  = t.get("booked", 0)
+        marketing_booked = t.get("marketing_booked", 0)
         # Zero suppression — hide rows with no activity (always show excluded funnels)
         if bo == 0 and t.get("occurred", 0) == 0 and t.get("unresolved", 0) == 0 and t.get("closed", 0) == 0 and funnel not in EXCLUDED_FROM_TOTALS_FUNNELS:
             return []
@@ -24,6 +25,7 @@ def build_funnel_rows(funnel_data, funnel_totals, goals=None, day_of_month=1, da
         _goals      = goals or {}
         _goal       = _goals.get(funnel)
         _on_pace    = calc_on_pace(bo, _goal, day_of_month, days_in_month)
+        marketing_projection = calc_on_pace(marketing_booked, None, day_of_month, days_in_month)
         _pc         = pace_class(bo, _on_pace, _goal)
         _is_excl    = funnel in EXCLUDED_FROM_TOTALS_FUNNELS
         _row_class  = "funnel-row funnel-row-excluded" if _is_excl else "funnel-row"
@@ -38,9 +40,9 @@ def build_funnel_rows(funnel_data, funnel_totals, goals=None, day_of_month=1, da
         <span class="chevron" id="chev-{fid}">›</span>{funnel}{_excl_note}
       </td>
       <td class="col-num">{lc_disp}</td>
-      <td class="col-num">{bo if bo else "—"}</td>
-      <td class="col-pace {_pc}">{pace_label(bo, _on_pace, _goal)}</td>
-      <td class="col-goal">{goal_pct_label(bo, _goal)}</td>
+      <td class="col-num">{booking_text(bo or "—", marketing_booked)}</td>
+      <td class="col-pace {_pc}">{booking_text(pace_label(bo, _on_pace, _goal), pace_label(marketing_booked, marketing_projection, None))}</td>
+      <td class="col-goal">{booking_text(goal_pct_label(bo, _goal), "—")}</td>
       <td class="col-num">{t.get("occurred", 0)}</td>
       <td class="col-num">{sh if sh else "—"}</td>
       <td class="col-pct {pct_class(sh, t.get("occurred", 0))}">{pct(sh, t.get("occurred", 0))}</td>
@@ -82,11 +84,12 @@ def build_funnel_rows(funnel_data, funnel_totals, goals=None, day_of_month=1, da
             q  = vals["qualified"]
             c  = vals["closed"]
             r  = vals["revenue"]
+            setter_attr = ' data-all-bookings-only' if vals.get("setter_breakdown") else ''
             html.append(f"""
-    <tr class="utm-row" data-parent="{fid}">
+    <tr class="utm-row" data-parent="{fid}"{setter_attr}>
       <td class="col-name col-utm">↳ {utm_label}</td>
       <td class="col-num">—</td>
-      <td class="col-num">{b if b else "—"}</td>
+      <td class="col-num">{booking_text(b or "—", vals.get("marketing_booked", 0))}</td>
       <td class="col-pace"></td>
       <td class="col-goal"></td>
       <td class="col-num">{vals.get("occurred", 0)}</td>
@@ -159,6 +162,7 @@ def generate_html(data, month_picker_html="", week_picker_html=""):
     wd_tot    = data.get("working_days_in_month", 0)
     pct_month = round(wd_num / wd_tot * 100, 1) if wd_tot else 0
     g_bo  = grand["booked"]
+    marketing_booked = grand.get("marketing_booked", 0)
     g_sh  = grand["showed"]
     g_qu  = grand["qualified"]
     g_cl  = grand["closed"]
@@ -535,6 +539,19 @@ def generate_html(data, month_picker_html="", week_picker_html=""):
     line-height: 1;
     margin: 0 2px;
   }}
+  .marketing-bookings-control {{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text);
+    cursor: pointer;
+    white-space: nowrap;
+  }}
+  .marketing-bookings-control input {{ accent-color: var(--accent); }}
+  .marketing-bookings-only [data-all-bookings-only] {{ display: none; }}
+  .marketing-bookings-only .col-pace {{ color: var(--muted); font-weight: 400; }}
+  .booking-scope-note {{ display: none; }}
+  .marketing-bookings-only .booking-scope-note {{ display: block; }}
   .archive-badge {{
     display: inline-block;
     background: #fef3c7;
@@ -602,7 +619,12 @@ def generate_html(data, month_picker_html="", week_picker_html=""):
       </div>
       <span class="picker-divider">|</span>
       {month_picker_html}{week_picker_html}
+      <label class="marketing-bookings-control">
+        <input id="marketing-bookings-only" type="checkbox" role="switch">
+        Marketing bookings only
+      </label>
     </div>
+    <p class="booking-scope-note">Booking counts and projections show Marketing. Other metrics cover all sources.</p>
     <span class="snapshot-label">{data.get("badge_html","") or "Snapshot"}</span>
     {data['generated_at']}<br>
     Source · Close CRM
@@ -617,9 +639,9 @@ def generate_html(data, month_picker_html="", week_picker_html=""):
     <div class="kpi-sub">new leads MTD</div>
   </div>
   <div class="kpi" style="--kpi-accent:#4f46e5; --kpi-color:var(--text);">
-    <div class="kpi-goal-pct">{goal_pct_corner(g_bo, MONTHLY_BOOKED_GOAL)}</div>
-    <div class="label">Total Booked</div>
-    <div class="value">{g_bo}<span style="font-size:15px; font-weight:400; color:var(--muted); margin-left:10px;">/ {MONTHLY_BOOKED_GOAL:,} <span style="font-size:12px;">goal</span></span></div>
+    <div class="kpi-goal-pct" data-all-bookings-only>{goal_pct_corner(g_bo, MONTHLY_BOOKED_GOAL)}</div>
+    <div class="label">{booking_text("Total Booked", "Marketing Booked")}</div>
+    <div class="value">{booking_text(g_bo, marketing_booked)}<span data-all-bookings-only style="font-size:15px; font-weight:400; color:var(--muted); margin-left:10px;">/ {MONTHLY_BOOKED_GOAL:,} <span style="font-size:12px;">goal</span></span></div>
     <div class="kpi-sub">new first calls MTD</div>
   </div>
   <div class="kpi" style="--kpi-accent:#0891b2; --kpi-color:#0891b2;">
@@ -660,7 +682,7 @@ def generate_html(data, month_picker_html="", week_picker_html=""):
       <tr>
         <th class="col-name">Funnel</th>
         <th class="col-num">Leads</th>
-        <th class="col-num">Booked</th>
+        <th class="col-num">{booking_text("Booked", "Marketing Booked")}</th>
         <th class="col-pace">Projected</th>
         <th class="col-goal">Goal %</th>
         <th class="col-num" title="Completed + No Show; excludes cancellations, future calls and unresolved outcomes">Occurred</th>
@@ -680,7 +702,7 @@ def generate_html(data, month_picker_html="", week_picker_html=""):
     <tr class="total-row">
       <td class="col-name">TOTAL</td>
       <td class="col-num">{g_lc if g_lc else "—"}</td>
-      <td class="col-num">{g_bo}</td>
+      <td class="col-num">{booking_text(g_bo, marketing_booked)}</td>
       <td class="col-pace">—</td>
       <td class="col-goal">—</td>
       <td class="col-num">{grand.get("occurred", 0)}</td>
@@ -699,6 +721,21 @@ def generate_html(data, month_picker_html="", week_picker_html=""):
 
 <script src="/mtd-funnel-dashboard/archives/picker.js"></script>
 <script>
+  const marketingBookingsOnly = document.getElementById("marketing-bookings-only");
+  const bookingValues = Array.from(document.querySelectorAll("[data-marketing-text]"), element => ({{
+    element,
+    allBookings: element.textContent,
+  }}));
+  function applyBookingScope() {{
+    const marketingOnly = marketingBookingsOnly.checked;
+    document.body.classList.toggle("marketing-bookings-only", marketingOnly);
+    for (const {{element, allBookings}} of bookingValues) {{
+      element.textContent = marketingOnly ? element.dataset.marketingText : allBookings;
+    }}
+  }}
+  marketingBookingsOnly.addEventListener("change", applyBookingScope);
+  applyBookingScope();
+
   function togglePkg(fid) {{
     const pkgRows = document.querySelectorAll(`.pkg-row[data-parent="${{fid}}"]`);
     const chevron = document.getElementById("pkgchev-" + fid);
@@ -770,7 +807,9 @@ def generate_html(data, month_picker_html="", week_picker_html=""):
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "{csv_filename}";
+    a.download = marketingBookingsOnly.checked
+      ? "{csv_filename}".replace(/\\.csv$/, "-marketing-bookings.csv")
+      : "{csv_filename}";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

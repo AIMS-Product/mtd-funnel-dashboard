@@ -32,7 +32,7 @@ the existing refresh preserves frozen snapshots and their saved scope labels.
 
 V2 is a shadow implementation of the MTD funnel report. Its files and hosted page live under `v2/`; the production report at the repository root is unchanged.
 
-V2 uses the **current MTD archive UI 1:1**, through its actual presentation functions and original month-comparison page. There is no separate V2 styling, badge, section layout, or extra button. Only V2 aggregates and V2-local navigation are supplied. The adapter loads presentation functions/constants only; legacy CRM extraction and booking selection are never run.
+V2 uses the MTD archive layout and month-comparison page. The Calls Occurred dashboard includes a **Marketing bookings only** switch next to the date pickers. It uses the Marketing booking bucket for totals, channel and campaign counts, projections, and the dashboard CSV. Other funnel metrics use the full report scope. The adapter loads presentation functions and constants without running legacy CRM extraction or booking selection.
 
 ## Refresh and publish the shadow
 
