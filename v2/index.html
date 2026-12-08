@@ -1,19 +1,29 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MTD Funnel Performance</title><style>html,body{margin:0;height:100%;font-family:system-ui;background:#f7f9fb}iframe{width:100%;height:100%;border:0}#status{padding:24px}</style></head><body><div id="status" role="status">Loading the shared reporting snapshot…</div><iframe id="dashboard" title="MTD Funnel Performance" hidden></iframe><script>
 (async()=>{
- const root="https://aims-product.github.io/rep-dashboard/shared/", file="mtd.html";
+ const root="https://aims-product.github.io/rep-dashboard/shared/", file="mtd.html", presentation={"url": "/mtd-funnel-dashboard/v2/presentation/80214f1e18cec8775609fbb2/mtd.html", "cutoff": "2026-12-08T08:00:05.409198-08:00", "sha256": "1e14b04d0da01db6ee46908eb4b152c91fc3d84163f183e5a530bc3f27461c62"};
+ async function verifyPage(url, expected){
+  const response=await fetch(url);
+  if(!response.ok)throw new Error('Shared dashboard is unavailable');
+  const bytes=await response.arrayBuffer();
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),value=>value.toString(16).padStart(2,'0')).join('');
+  if(hash!==expected)throw new Error('Shared dashboard verification failed');
+ }
  try {
   const response=await fetch(root+'current.json',{cache:'no-store'});
   if(!response.ok)throw new Error('Shared reporting snapshot is unavailable');
   const release=await response.json();
   if(release.schema_version!==2||!/^[a-f0-9]{24}$/.test(release.release_id)||!release.files?.[file])throw new Error('Invalid three-dashboard release');
-  const htmlResponse=await fetch(root+'releases/'+release.release_id+'/'+file);
-  if(!htmlResponse.ok)throw new Error('Shared dashboard is unavailable');
-  const bytes=await htmlResponse.arrayBuffer();
-  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),value=>value.toString(16).padStart(2,'0')).join('');
-  if(hash!==release.files[file])throw new Error('Shared dashboard verification failed');
-  const frame=document.getElementById('dashboard');
-  frame.addEventListener('load',()=>{document.getElementById('status').hidden=true;frame.hidden=false;},{once:true});
-  window.location.replace(root+'releases/'+release.release_id+'/'+file);
+  // A presentation release can render an already accepted cutoff while the shared publisher catches up.
+  if(presentation && Date.parse(release.cutoff)<=Date.parse(presentation.cutoff)){
+   try {
+    await verifyPage(presentation.url,presentation.sha256);
+    window.location.replace(presentation.url);
+    return;
+   }catch(error){console.warn('Using the shared report while the presentation release is unavailable.');}
+  }
+  const target=root+'releases/'+release.release_id+'/'+file;
+  await verifyPage(target,release.files[file]);
+  window.location.replace(target);
  }catch(error){document.getElementById('status').textContent='Could not load dashboard: '+error.message;}
 })();
 </script></body></html>
