@@ -26,7 +26,7 @@ METRIC_VERSION = 'calls-occurred.v1'
 
 class ReportingReader:
     """One memoized GET-only input image shared by creation and scheduled replays."""
-    def __init__(self, get, start, cutoff):
+    def __init__(self, get, start, cutoff, *, meetings=None):
         if cutoff.tzinfo is None:
             raise ValueError('Reporting cutoff requires a timezone')
         self._get = get
@@ -35,8 +35,9 @@ class ReportingReader:
         self._requests = {}
         self._request_lock = Lock()
         self._catalog_lock = Lock()
-        self._meetings = None
+        self._meetings = meetings
         self._users = None
+        self._closer_name_overrides = {}
 
     def get(self, endpoint, params=None):
         endpoint = endpoint.strip('/') + '/'
@@ -56,7 +57,40 @@ class ReportingReader:
         return copy.deepcopy(future.result())
 
     def pages(self, endpoint, params=None):
-        return mtd.CloseReader.pages(self, endpoint.strip('/') + '/', params)
+        endpoint = endpoint.strip('/') + '/'
+        rows = mtd.CloseReader.pages(self, endpoint, params)
+        if endpoint != 'user/' or not self._closer_name_overrides:
+            return rows
+        return [
+            {**row, 'first_name': self._closer_name_overrides[row['id']], 'last_name': ''}
+            if row['id'] in self._closer_name_overrides else row
+            for row in rows
+        ]
+
+    def bind_active_closers(self, roster):
+        """Resolve verified roster display names without conflating Close accounts."""
+        users = self.user_map
+        resolved = {}
+        for person in roster:
+            uid = person['close_user_id']
+            if uid not in users:
+                raise ValueError('An active closer is missing from the linked Close organization')
+            close_name = users[uid].strip()
+            name = close_name or person['name'].strip()
+            if not name or (not close_name and '@' in name):
+                raise ValueError('An active closer needs a reporting display name')
+            resolved[uid] = name
+
+        if len(set(resolved.values())) != len(resolved):
+            raise ValueError('Active Close identities need distinct attribution names')
+
+        fallback_names = {name for uid, name in resolved.items() if not users[uid].strip()}
+        overrides = {uid: f'{name} (former Close account)' for uid, name in users.items()
+                     if uid not in resolved and name in fallback_names}
+        overrides.update({uid: name for uid, name in resolved.items() if name != users[uid]})
+        self._closer_name_overrides = overrides
+        self._users = None
+        return [{**person, 'name': resolved[person['close_user_id']]} for person in roster]
 
     @property
     def meetings(self):
@@ -75,11 +109,11 @@ class ReportingReader:
         lower, upper = mtd.parse_time(start), mtd.parse_time(end)
         return [copy.deepcopy(row) for row in self.meetings if (created := mtd.parse_time(row.get('date_created'))) and lower <= created <= upper]
 
-    def meeting_history_for_leads(self, lead_ids):
-        return [copy.deepcopy(row) for row in self.meetings if row.get('lead_id') in lead_ids]
-
     def lead_booking_events(self, lead_id):
         return mtd.CloseReader.lead_booking_events(self, lead_id)
+
+    def meeting_history_for_leads(self, lead_ids):
+        return [copy.deepcopy(row) for row in self.meetings if row.get('lead_id') in lead_ids]
 
 def annotate_qualification(rows):
     """Assign distinct-lead accounting to a stable row; eligibility stays unchanged."""
@@ -97,18 +131,24 @@ class HistoryReader:
         if endpoint.strip('/') in {'lead','opportunity'}:return []
         return self.source.pages(endpoint,params)
     def get(self,endpoint,params=None):return self.source.get(endpoint,params)
+    def lead_booking_events(self, lead_id):
+        return self.source.lead_booking_events(lead_id)
     def meetings_created_in_window(self,*args):
         return [r for r in self.source.meetings if r.get('lead_id') in self.subjects]
     def meeting_history_for_leads(self,lids):return self.source.meeting_history_for_leads(lids)
 
-def scheduled_dataset(reader):
+def scheduled_dataset(reader, *, shared_closer_ids=frozenset()):
     lower=datetime.combine(date.fromisoformat(reader.start),time.min,PACIFIC)
     subjects={r['lead_id'] for r in reader.meetings if r.get('lead_id') and (starts:=mtd.parse_time(r.get('starts_at'))) and lower<=starts<reader.cutoff and mtd.preliminary_bucket(r)}
     times=[mtd.parse_time(r.get('date_created')) for r in reader.meetings if r.get('lead_id') in subjects]
     times=[t for t in times if t]
     oldest=min(times).astimezone(PACIFIC).date() if times else date.fromisoformat(reader.start)
-    history=mtd.build_dataset(HistoryReader(reader,subjects),reader.cutoff,oldest)
-    rows=[r for r in history['rows'] if lower<=mtd.parse_time(r['starts_at'])<reader.cutoff]
+    history = mtd.build_dataset(HistoryReader(reader, subjects), reader.cutoff, oldest,
+                                offer_scope_start=lower.date(), shared_closer_ids=shared_closer_ids)
+    rows = [row for row in history['rows']
+            if lower <= mtd.parse_time(row['starts_at']) < reader.cutoff
+            and not (mtd.normalized(row.get('status')).startswith('rescheduled')
+                     or mtd.normalized(row.get('outcome')) == 'rescheduled')]
     for row in rows:row['owner']=aggregates.owner_name(row['owner'],reader.user_map)
     annotate_qualification(rows)
     totals=rollup(rows)
@@ -130,11 +170,16 @@ def occurred_kind(row):
 def rate(numerator, denominator):
     return round(100 * numerator / denominator, 1) if denominator else None
 
+def is_qualified_show(row):
+    return bool(row.get('qualified')) and occurred_kind(row) == 'show'
+
+
 def occurred_dataset(scheduled):
     rows = copy.deepcopy([r for r in scheduled['rows'] if occurred_kind(r)])
     annotate_qualification(rows)
     for row in rows:
         row['occurred_kind'] = occurred_kind(row)
+        row['qualified_show'] = is_qualified_show(row)
     return {
         **{k: v for k, v in scheduled.items() if k not in {'rows', 'totals', 'placement'}},
         'placement': 'Accepted v2.8 calls scheduled in [Pacific period start, cutoff), with native Completed or No Show outcome; independent of creation date',
@@ -143,6 +188,7 @@ def occurred_dataset(scheduled):
             'occurred_calls': len(rows),
             'showed': sum(occurred_kind(r) == 'show' for r in rows),
             'no_shows': sum(occurred_kind(r) == 'no_show' for r in rows),
+            'qualified_shown': sum(r['qualified_show'] for r in rows),
             'qualified': len({(r['channel'], r['lead_id']) for r in rows if r['qualified']}),
             'scheduled_calls': len(scheduled['rows']),
             'unresolved_calls': len(scheduled['rows']) - len(rows),
@@ -165,10 +211,11 @@ def apply_occurred_payload(previous, occurred, scheduled):
         rep.update(occurred_calls=len(rows), shown=sum(occurred_kind(r) == 'show' for r in rows),
                    no_shows=sum(occurred_kind(r) == 'no_show' for r in rows),
                    qualified=len({r['lead_id'] for r in rows if r['qualified']}),
+                   qualified_shown=sum(is_qualified_show(r) for r in rows),
                    unresolved_calls=len(elapsed) - len(rows), scheduled_calls=len(elapsed))
         rep.update(show_rate=rate(rep['shown'], len(rows)),
                    qualification_rate=rate(rep['qualified'], len(rows)),
-                   close_rate=rate(rep['deals'], len(rows)),
+                   close_rate=rate(rep['deals'], rep['qualified_shown']),
                    revenue_per_occurred=round(rep['revenue'] / len(rows), 2) if rows else None)
         # Preserve original Booked/deal drawers; outcome drawers use the occurred cohort.
         details = rep.setdefault('metric_details', {})
@@ -186,14 +233,14 @@ def apply_occurred_payload(previous, occurred, scheduled):
     totals = occurred['totals']
     data.update(total_occurred_calls=totals['occurred_calls'], total_no_shows=totals['no_shows'],
                 total_unresolved_calls=totals['unresolved_calls'], total_shown=totals['showed'],
-                total_qualified=totals['qualified'])
+                total_qualified=totals['qualified'], total_qualified_shown=totals['qualified_shown'])
     data.update(team_show_rate=rate(data['total_shown'], data['total_occurred_calls']),
                 team_qualification_rate=rate(data['total_qualified'], data['total_occurred_calls']),
-                team_close_rate=rate(data['total_deals'], data['total_occurred_calls']))
+                team_close_rate=rate(data['total_deals'], data['total_qualified_shown']))
     data['alignment_metadata'].update(occurred_basis=occurred['placement'],
         shown_qualified_basis=occurred['placement'],
         closed_won_basis='Native date_won in reporting period, independent of scheduled or booked cohort',
-        rate_basis='Show, qualification and close rates divide by Calls Occurred; undefined at zero calls',
+        rate_basis='Show and qualification rates divide by Calls Occurred. Close rate divides date-won opportunities by qualified shown calls.',
         process_basis='Native scheduled-date process cohort and scoring remain unchanged')
     for key in ('booked', 'deals', 'revenue', 'adherence'):
         assert {r['name']: r.get(key) for r in data['reps']} == {r['name']: r.get(key) for r in previous['reps']}, key
@@ -247,7 +294,7 @@ def apply_dashboard_outcomes(payload, reader, *, surface, source_map=None):
         'timezone': 'America/Los_Angeles',
         'qualification': 'distinct_current_qualified_leads_in_occurred_cohort',
         'closed_won': 'native_date_won_independent_of_meeting_dates',
-        'rates': 'shown_qualified_and_period_wins_divided_by_occurred_calls',
+        'rates': 'show_and_qualification_over_occurred; date_won_over_qualified_shown',
     }
     # Keep the existing public boundary. Source snapshots, legacy comparison rows
     # and private activity identities are never published by this adapter.

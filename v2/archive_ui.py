@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta
 from html import escape
 from pathlib import Path
 
-from reporting import PACIFIC, ROOT
+from reporting import PACIFIC, ROOT, uses_qualified_close
 from aggregates import booking_scope_label
 
 BASE = '/mtd-funnel-dashboard/v2'
@@ -51,15 +51,17 @@ def presentation_namespace(*, outcomes=False):
     return namespace
 
 
-def legacy_metrics(row):
+def legacy_metrics(row, *, qualified_close=False):
     metrics = {key: row.get(key, 0) for key in ('leads_created', 'showed', 'qualified', 'revenue')} | {
         'booked': row['bookings'], 'closed': row['closed_won'],
     }
     if 'marketing' in row:
         metrics['marketing_booked'] = row['marketing']
-    for field, alias in [('occurred_calls', 'occurred'), ('no_shows', 'no_shows'), ('unresolved_calls', 'unresolved')]:
+    for field, alias in [('occurred_calls', 'occurred'), ('no_shows', 'no_shows'), ('unresolved_calls', 'unresolved'), ('qualified_shown', 'qualified_shown')]:
         if field in row:
             metrics[alias] = row[field]
+    if qualified_close:
+        metrics['close_denominator'] = metrics.get('qualified_shown', metrics.get('occurred', 0))
     return metrics
 
 
@@ -70,15 +72,21 @@ def adapter(data, ui):
     if view['kind'] == 'week':
         end = date.fromisoformat(view['end_exclusive']) - timedelta(days=1)
         label += ' · ' + ui['week_display_label'](start, end)
+    qualified_close = uses_qualified_close(data)
     totals, details, packages = {}, {}, {}
     for channel in data['channels']:
         name = escape(channel['channel'])
-        totals[name] = legacy_metrics(channel)
-        children = {escape(row['value']): legacy_metrics(row) for row in channel['drilldowns']}
+        totals[name] = legacy_metrics(channel, qualified_close=qualified_close)
+        children = {escape(row['value']): legacy_metrics(row, qualified_close=qualified_close) for row in channel['drilldowns']}
         # Setter rows use the same existing expansion and row styling as campaigns.
         for row in channel.get('setters', []):
-            if row['lane2'] or row['social_dms']:
-                children[escape('Setter · ' + row['value'])] = {**legacy_metrics(row), 'setter_breakdown': True}
+            if row['lane2'] or row['social_dms'] or (row['value'] == 'Elias Arosemena' and row['closed_won']):
+                setter_label = 'Setter · ' + row['value']
+                if row.get('qa_bookings', 0):
+                    setter_label += f" · QA {row['qa_bookings']:,}"
+                children[escape(setter_label)] = {
+                    **legacy_metrics(row, qualified_close=qualified_close), 'setter_breakdown': True,
+                }
         details[name] = children
         packages[name] = {escape(row['value']): {'count': row['closed_won'], 'revenue': row['revenue']} for row in channel['packages']}
     # Preserve the current UI's empty excluded row without excluding any V2 credit.
@@ -90,7 +98,7 @@ def adapter(data, ui):
     ui['MONTHLY_REVENUE_GOAL'] = data['goals']['revenue']
     progress = data['progress']
     return {
-        'grand': legacy_metrics(data['totals']), 'group_totals': {},
+        'grand': legacy_metrics(data['totals'], qualified_close=qualified_close), 'group_totals': {},
         'funnel_totals': totals, 'funnel_data': details, 'tier_by_funnel': packages,
         'goals': {escape(name): goal for name, goal in data['goals']['channels'].items()},
         'vendhub_revenue': data['vendhub_arr'], 'month_label': label,
@@ -144,7 +152,7 @@ def render_current_ui(data, output, navigation):
 
 
 def booking_breakdown(row):
-    return f"Marketing {row['marketing']:,} · Lane 2 {row['lane2']:,} · Social DMs {row['social_dms']:,}"
+    return f"Marketing {row['marketing']:,} · Lane 2 {row['lane2']:,} · Esther QA {row.get('qa_bookings', 0):,} (within Lane 2) · Social DMs {row['social_dms']:,}"
 
 
 def booking_text(all_bookings, marketing_only):
@@ -206,21 +214,23 @@ def write_current_comparison(reports, path):
             continue
         funnels = {}
         for row in report['channels']:
-            metrics = legacy_metrics(row)
+            metrics = legacy_metrics(row, qualified_close=uses_qualified_close(report))
+            close_denominator = metrics.get('close_denominator', row.get('occurred_calls', row['bookings']))
             metrics.update(
                 show_pct=round(100 * row['showed'] / row.get('occurred_calls', row['bookings']), 1) if row.get('occurred_calls', row['bookings']) else None,
                 qual_pct=round(100 * row['qualified'] / row.get('occurred_calls', row['showed']), 1) if row.get('occurred_calls', row['showed']) else None,
-                cw_pct=round(100 * row['closed_won'] / row.get('occurred_calls', row['bookings']), 1) if row.get('occurred_calls', row['bookings']) else None,
+                cw_pct=round(100 * row['closed_won'] / close_denominator, 1) if close_denominator else None,
                 revenue=round(row['revenue']),
             )
             funnels[escape(row['channel'])] = metrics
-        grand = legacy_metrics(report['totals'])
+        grand = legacy_metrics(report['totals'], qualified_close=uses_qualified_close(report))
         grand['revenue'] = round(grand['revenue'])
         denominator = report['totals'].get('occurred_calls', report['totals']['bookings'])
         qual_denominator = report['totals'].get('occurred_calls', report['totals']['showed'])
         grand['show_pct'] = round(100 * grand['showed'] / denominator, 1) if denominator else None
         grand['qual_pct'] = round(100 * grand['qualified'] / qual_denominator, 1) if qual_denominator else None
-        grand['cw_pct'] = round(100 * grand['closed'] / denominator, 1) if denominator else None
+        close_denominator = grand.get('close_denominator', denominator)
+        grand['cw_pct'] = round(100 * grand['closed'] / close_denominator, 1) if close_denominator else None
 
         payload = dict(month_key=report['view']['key'], grand=grand, funnels=funnels)
         (path.parent/f"comparison-data-{report['view']['key']}.json").write_text(json.dumps(payload, indent=2)+'\n')

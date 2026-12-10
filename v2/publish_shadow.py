@@ -21,26 +21,26 @@ ROOT = Path(__file__).resolve().parent
 PRIVATE_DATA = ROOT / "public" / "data.json"
 OUTPUT = ROOT / "index.html"
 TOTAL_FIELDS = (
-    "leads_created", "bookings", "marketing", "lane2", "social_dms",
+    "leads_created", "bookings", "marketing", "lane2", "social_dms", "qa_bookings",
     "showed", "qualified", "closed_won", "revenue",
 )
 CHANNEL_FIELDS = (
     "channel", "leads_created", "bookings", "marketing", "lane2",
-    "social_dms", "showed", "qualified", "closed_won", "revenue",
+    "social_dms", "qa_bookings", "showed", "qualified", "closed_won", "revenue",
     "unrecoverable_booked_leads",
 )
 
 
 def public_data(source: Path) -> dict[str, Any]:
     raw = json.loads(source.read_text())
-    totals = {key: raw["totals"][key] for key in TOTAL_FIELDS}
+    totals = {key: raw["totals"].get(key, 0) for key in TOTAL_FIELDS}
     def safe_rows(rows):
         return [{"value": row["value"], **{key: row.get(key, 0) for key in METRICS}} for row in rows]
 
     channels = []
     extra = raw.get("breakdowns", {})
     for row in raw["channels"]:
-        channel = {key: row[key] for key in CHANNEL_FIELDS}
+        channel = {key: row.get(key, 0) for key in CHANNEL_FIELDS}
         details = extra.get("channels", {}).get(channel["channel"], {})
         channel["drilldowns"] = safe_rows(details.get("drilldowns", []))
         channel["packages"] = safe_rows(details.get("packages", []))

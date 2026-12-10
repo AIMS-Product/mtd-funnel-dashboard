@@ -43,7 +43,8 @@ def apply_occurred_mtd(reference, occurred, scheduled):
     data = mtd_public_candidate(mtd_public_candidate(reference, scheduled), occurred)
     def apply(group, elapsed, resolved):
         group.update(occurred_calls=len(resolved), no_shows=sum(occurred_kind(r) == 'no_show' for r in resolved),
-                     scheduled_calls=len(elapsed), unresolved_calls=len(elapsed) - len(resolved))
+                     scheduled_calls=len(elapsed), unresolved_calls=len(elapsed) - len(resolved),
+                     qualified_shown=sum(is_qualified_show(row) for row in resolved))
         formats = group.setdefault('formats', {})
         for key, value in [('show', group['showed']), ('qualified', group['qualified']), ('close', group['closed_won'])]:
             formats[key] = f'{100 * value / len(resolved):.1f}%' if resolved else '—'
@@ -62,6 +63,7 @@ def apply_occurred_mtd(reference, occurred, scheduled):
     for kind, key in [('team', 'owner'), ('setters', 'setter')]:
         for child in data[kind]:
             apply(child, [r for r in scheduled['rows'] if r[key] == child['value']], [r for r in occurred['rows'] if r[key] == child['value']])
+    data['close_rate_basis'] = 'occurred_first_calls'
     data['occurred_basis'] = occurred['placement']
     data['closed_won_basis'] = 'Native date_won in reporting period; no booking or scheduled-call join'
     return data

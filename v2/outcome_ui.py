@@ -49,7 +49,7 @@ def build_funnel_rows(funnel_data, funnel_totals, goals=None, day_of_month=1, da
       <td class="col-num">{qu if qu else "—"}</td>
       <td class="col-pct {pct_class(qu, t.get("occurred", 0))}">{pct(qu, t.get("occurred", 0))}</td>
       <td class="col-num">{cl if cl else "—"}</td>
-      <td class="col-pct {pct_class(cl, t.get("occurred", 0), high=0.15, low=0.07)}">{pct(cl, t.get("occurred", 0))}</td>
+      <td class="col-pct {pct_class(cl, t.get("close_denominator", t.get("occurred", 0)), high=0.15, low=0.07)}">{pct(cl, t.get("close_denominator", t.get("occurred", 0)))}</td>
       <td class="col-rev pkg-trigger" onclick="event.stopPropagation();togglePkg('{fid}')" title="Click to see package breakdown">{fmt_currency(rev)} <span class="pkg-chevron" id="pkgchev-{fid}">›</span></td>
       <td class="col-num">{rev_per_close(rev, cl)}</td>
     </tr>"""]
@@ -98,7 +98,7 @@ def build_funnel_rows(funnel_data, funnel_totals, goals=None, day_of_month=1, da
       <td class="col-num">{q if q else "—"}</td>
       <td class="col-pct {pct_class(q, vals.get("occurred", 0))}">{pct(q, vals.get("occurred", 0))}</td>
       <td class="col-num">{c if c else "—"}</td>
-      <td class="col-pct {pct_class(c, vals.get("occurred", 0), high=0.15, low=0.07)}">{pct(c, vals.get("occurred", 0))}</td>
+      <td class="col-pct {pct_class(c, vals.get("close_denominator", vals.get("occurred", 0)), high=0.15, low=0.07)}">{pct(c, vals.get("close_denominator", vals.get("occurred", 0)))}</td>
       <td class="col-rev">{fmt_currency(r)}</td>
       <td class="col-num">{rev_per_close(r, c)}</td>
     </tr>""")
@@ -166,6 +166,11 @@ def generate_html(data, month_picker_html="", week_picker_html=""):
     g_sh  = grand["showed"]
     g_qu  = grand["qualified"]
     g_cl  = grand["closed"]
+    qualified_shown = grand.get("qualified_shown")
+    uses_qualified_rate = "close_denominator" in grand
+    close_denominator = grand.get("close_denominator", grand.get("occurred", 0))
+    close_label = "Qualified Close %" if uses_qualified_rate else "Close %"
+    close_basis = "Won opportunities by date won divided by qualified shown calls" if uses_qualified_rate else "Won opportunities by date won divided by shown plus no-show first calls"
     g_rev = grand["revenue"]
 
     _csv_slug = re.sub(r"[^a-z0-9]+", "-", data['month_label'].lower()).strip("-")
@@ -659,11 +664,12 @@ def generate_html(data, month_picker_html="", week_picker_html=""):
     <div class="label">Qualified</div>
     <div class="value">{g_qu}</div>
     <div class="kpi-sub">{pct(g_qu, grand.get("occurred", 0))} of calls occurred</div>
+    {f'<div class="kpi-sub">{qualified_shown} qualified calls shown</div>' if qualified_shown is not None else ''}
   </div>
   <div class="kpi" style="--kpi-accent:#d97706; --kpi-color:#d97706;">
     <div class="label">Closed Won</div>
     <div class="value">{g_cl}</div>
-    <div class="kpi-sub">{pct(g_cl, grand.get("occurred", 0))} close rate · date won</div>
+    <div class="kpi-sub">{pct(g_cl, close_denominator)} {'qualified close rate · ' + str(g_cl) + ' won ÷ ' + str(qualified_shown) + ' qualified shown' if uses_qualified_rate else 'close rate · ' + str(g_cl) + ' won ÷ ' + str(close_denominator) + ' shown + no-show first calls'}</div>
   </div>
   <div class="kpi" style="--kpi-accent:#0e9f6e; --kpi-color:#0e9f6e;">
     <div class="kpi-goal-pct">{goal_pct_corner(g_rev, MONTHLY_REVENUE_GOAL)}</div>
@@ -691,7 +697,7 @@ def generate_html(data, month_picker_html="", week_picker_html=""):
         <th class="col-num">Qualified</th>
         <th class="col-pct" title="Period numerator divided by Calls Occurred">Qual %</th>
         <th class="col-num">Closed</th>
-        <th class="col-pct" title="Period numerator divided by Calls Occurred">CW %</th>
+        <th class="col-pct" title="{close_basis}">{close_label}</th>
         <th class="col-rev">Revenue</th>
         <th class="col-num">Rev / Close</th>
       </tr>
@@ -711,7 +717,7 @@ def generate_html(data, month_picker_html="", week_picker_html=""):
       <td class="col-num">{g_qu}</td>
       <td class="col-pct {pct_class(g_qu, grand.get("occurred", 0))}">{pct(g_qu, grand.get("occurred", 0))}</td>
       <td class="col-num">{g_cl}</td>
-      <td class="col-pct {pct_class(g_cl, grand.get("occurred", 0), high=0.15, low=0.07)}">{pct(g_cl, grand.get("occurred", 0))}</td>
+      <td class="col-pct {pct_class(g_cl, close_denominator, high=0.15, low=0.07)}">{pct(g_cl, close_denominator)}</td>
       <td class="col-rev">{fmt_currency(g_rev)}</td>
       <td class="col-num">{rev_per_close(g_rev, g_cl)}</td>
     </tr>
@@ -789,7 +795,7 @@ def generate_html(data, month_picker_html="", week_picker_html=""):
     if (!table) return;
 
     const headerCells = Array.from(table.querySelectorAll("thead th"))
-      .map(th => th.textContent.replace(/\s+/g, " ").trim());
+      .map(th => th.textContent.replace(/\\s+/g, " ").trim());
     const rows = [headerCells];
 
     table.querySelectorAll("tbody tr").forEach(tr => {{
@@ -797,7 +803,7 @@ def generate_html(data, month_picker_html="", week_picker_html=""):
       // headers and the collapsible UTM/package sub-rows.
       if (!tr.classList.contains("funnel-row") && !tr.classList.contains("total-row")) return;
       const cells = Array.from(tr.children).map(td =>
-        td.textContent.replace(/[›▶]/g, "").replace(/\s+/g, " ").trim()
+        td.textContent.replace(/[›▶]/g, "").replace(/\\s+/g, " ").trim()
       );
       rows.push(cells);
     }});

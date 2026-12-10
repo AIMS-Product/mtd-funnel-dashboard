@@ -29,6 +29,7 @@ def refresh(now: datetime | None = None, *, render_only: bool = False) -> None:
     reader = None
     pipeline = None
     reports = []
+    retained = set()
     for period in periods:
         path = ARCHIVES / f"data-{period.key}.json"
         saved = json.loads(path.read_text()) if path.exists() else None
@@ -55,6 +56,8 @@ def refresh(now: datetime | None = None, *, render_only: bool = False) -> None:
             path.write_text(json.dumps(saved, ensure_ascii=False, indent=2) + "\n")
         if saved:
             reports.append(saved)
+            if view["frozen"] and saved.get("view", {}).get("frozen") and path.exists():
+                retained.add(period.key)
 
     live_month = now.astimezone(PACIFIC).strftime("%Y-%m")
     navigation = {
@@ -66,7 +69,10 @@ def refresh(now: datetime | None = None, *, render_only: bool = False) -> None:
     write_navigation(navigation, ARCHIVES)
     for report in reports:
         view = report["view"]
-        render_report(report, ARCHIVES / f"{view['key']}.html", navigation)
+        output = ARCHIVES / f"{view['key']}.html"
+        if view["key"] in retained and output.exists():
+            continue
+        render_report(report, output, navigation)
         if view["kind"] == "month" and view["key"] == live_month:
             render_report(report, ROOT / "index.html", navigation)
         if view["kind"] == "week" and not view["frozen"]:

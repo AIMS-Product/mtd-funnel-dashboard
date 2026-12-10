@@ -5,6 +5,9 @@ from collections import defaultdict
 SCHEMA_VERSION = 3
 BOOKING_SCOPE = "vp-closers.v1"
 APPOINTMENT_BOOKING_SCOPE = "vp-appointments.v2"
+SHARED_BOOKING_RULE = "verified_shared_next_steps"
+VPHQ_REP_RULE = "vphq_rep_next_steps"
+MIKE_VPHQ_CLOSER_ID = "user_uejgN1o5EdlrJdzJj25aIwkFAVOCMspPCjJwd4jiRcY"
 VP_BOOKING_CLOSERS = (
     "Christian Hartwell", "Scott Seymour", "Robin Perkins", "Eric Piccione",
     "Joe Vaughan", "Shreya Bechra", "Luke Herman", "Ariella Irvine", "Joe Dysert",
@@ -16,7 +19,7 @@ CLOSERS = (
 )
 HISTORICAL_VP_CLOSER_END = {"Oscar Pugh": "2026-10-23"}
 OTHER_OWNER = "Other / Non-Closer"
-METRICS = ("bookings", "marketing", "lane2", "social_dms", "showed", "qualified", "closed_won", "revenue")
+METRICS = ("bookings", "marketing", "lane2", "social_dms", "qa_bookings", "showed", "qualified", "closed_won", "revenue")
 
 
 def owner_name(value, users):
@@ -39,7 +42,7 @@ def vp_business_line(value):
     return value in (None, "", "Vendingpreneurs (VP)")
 
 
-def vp_appointment_bookings(bookings, users):
+def vp_appointment_bookings(bookings, users, *, shared_closer_ids=frozenset()):
     """Scope live bookings to VP offers and attribute them to the meeting user."""
     selected = []
     for row in bookings:
@@ -54,7 +57,15 @@ def vp_appointment_bookings(bookings, users):
         day = row.get('booked_date_pt') or ''
         historical_outbound = (retirement and '2026-10-01' <= day < retirement
                                and row.get('bucket') in {'Lane 2', 'Social DMs'})
-        if name in VP_BOOKING_CLOSERS or historical_outbound:
+        authorized_shared = (name is not None and closer in shared_closer_ids and row.get("rule") == SHARED_BOOKING_RULE
+                             and row["business_line"] == "Vendingpreneurs (VP)")
+        mike_vphq = name is not None and closer == MIKE_VPHQ_CLOSER_ID and day >= '2026-11-30'
+        # Closers added to the Steel Trap roster count their own marketing consultations
+        # and their copy of the VP Next Steps calendar. Setter Lane 2 credit still needs
+        # verified shared evidence.
+        roster_closer = (name is not None and closer in shared_closer_ids
+                         and (row.get('bucket') == 'Marketing' or row.get('rule') == VPHQ_REP_RULE))
+        if name in VP_BOOKING_CLOSERS or historical_outbound or authorized_shared or mike_vphq or roster_closer:
             selected.append({**row, 'owner': closer})
     return selected
 
@@ -72,6 +83,7 @@ def rollup(bookings, won, key):
     for row in bookings:
         group = groups[key(row)]
         group["bookings"] += 1
+        group["qa_bookings"] += int(row.get("qa_booking") is True)
         group[{"Marketing": "marketing", "Lane 2": "lane2", "Social DMs": "social_dms"}[row["bucket"]]] += 1
         group["showed"] += int(row["showed"])
         if row["qualified"]:
@@ -107,7 +119,7 @@ def build_breakdowns(bookings, won, users, *, appointment_qualification=False):
         closed = [row for row in won if row["channel"] == channel]
         field = "utm_content" if channel == "Internal Webinar" else "utm_campaign"
         details[channel] = {
-            "drilldowns": rollup(booked, closed, lambda row: row[field]),
+            "drilldowns": rollup(booked, [row for row in closed if not row.get("setter_display_credit")], lambda row: row[field]),
             "packages": rollup([], closed, lambda row: row["package"]),
             "setters": rollup(booked, closed, lambda row: owner_name(row["setter"], users)),
         }

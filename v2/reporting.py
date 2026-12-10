@@ -9,6 +9,8 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from sales_reporting_calendar import week_end, week_start
+
 ROOT = Path(__file__).resolve().parent
 PACIFIC = ZoneInfo("America/Los_Angeles")
 ARCHIVE_START = date(2026, 10, 1)
@@ -29,13 +31,14 @@ class ReportPeriod:
     def view(self, now: datetime) -> dict:
         cutoff = self.cutoff(now)
         end = (cutoff - timedelta(microseconds=1)).date()
+        last_day = self.end - timedelta(days=1)
         return {
             "key": self.key, "kind": self.kind,
             "month": self.start.strftime("%Y-%m"),
             "start": self.start.isoformat(), "end": end.isoformat(),
             "end_exclusive": self.end.isoformat(),
             "frozen": cutoff < now or cutoff == datetime.combine(self.end, time.min, PACIFIC),
-            "label": self.start.strftime("%B %Y") if self.kind == "month" else f"{self.start:%b} {self.start.day} – {end:%b} {end.day}, {end.year}",
+            "label": self.start.strftime("%B %Y") if self.kind == "month" else f"{self.start:%b} {self.start.day} – {last_day:%b} {last_day.day}, {last_day.year}",
         }
 
 
@@ -48,12 +51,17 @@ def report_periods(now: datetime) -> list[ReportPeriod]:
         end = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
         periods.append(ReportPeriod("month", start, end, start.strftime("%Y-%m")))
         start = end
-    monday = ARCHIVE_START - timedelta(days=ARCHIVE_START.weekday())
-    while monday <= today:
-        end = monday + timedelta(days=7)
-        periods.append(ReportPeriod("week", max(monday, ARCHIVE_START), end, f"week-{monday.isoformat()}"))
-        monday = end
+    start = week_start(ARCHIVE_START)
+    while start <= today:
+        end = week_end(start)
+        periods.append(ReportPeriod("week", max(start, ARCHIVE_START), end, f"week-{start.isoformat()}"))
+        start = end
     return periods
+
+
+def uses_qualified_close(data: dict) -> bool:
+    """Keep the calculation recorded on older, frozen qualified-rate snapshots."""
+    return data.get("close_rate_basis") != "occurred_first_calls" and "qualified_shown" in data["totals"]
 
 
 def display_metadata(start: date, cutoff: datetime) -> dict:

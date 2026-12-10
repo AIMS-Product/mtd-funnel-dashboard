@@ -1,5 +1,51 @@
 {
-  "version": "booked_calls.v2.18-verified-vp-reassignment-facebook",
+  "live_handoff_reporting": {
+    "effective_at": "2026-11-23T08:00:00Z",
+    "setter_ids": [
+      "user_3WVNXvhCUtJ9jI3FwwXTnvxHn0A5LeB4DDL2tEvNRgv",
+      "user_3bkNLlFuE8HGmb6LMDLEKb6X6crVuRF3OBwKiZvo5Ce",
+      "user_APTYZNwFartZw4wP6nqyXw7R0mbQBwQoUxvjWNiahfV",
+      "user_BaN2TstWtyF34eaQSSLG11j6DhKKm67Y6JltbIYCafO",
+      "user_EFC1i27RBcUIQ2G23l2aJST8lv090CfSKYUdX9E9x9e",
+      "user_K4Bd8ZXYjoeM8rDuezL8yCiF9936JoBWAKpJd2yt5w6",
+      "user_N3LrWKc23HNmz0BDsKXIP2tUZam8mr77w1TNLMxkAPN",
+      "user_UPyg3oI9KcAWam5xykLT7YmzrbIWri8vHXLYNherkwZ",
+      "user_cYj9jcC1UVL5XIq6pSiXC1F9Jpl7NsqHdTqKJcmfbvZ",
+      "user_dQi0iL0igjCKtEXPSsv8ALDZMAz9orJxL60O7Q921jy",
+      "user_eQU8NtY1DEGcWY0KikTakVlAxVG420UmEQGJV1I8UpV",
+      "user_eX4cSEZl12Xns7Bvce6738CEXt9f81MiPkSPkYx1tgO",
+      "user_eXyZA6qGsoF5esS1MWfsHIIAtYfFDE7qsLdPGw9v4I3",
+      "user_iYReXOSE5Mx1NlCsyASyZMBP5orKZjVFSvKonrtQRhF",
+      "user_uH23xPzFSVeiPL8Vg5xW21R5Vrp9BxOlo0O2gPZIZuC",
+      "user_v9fTG7jTVB8rfZuopqceim99v9DPqeWiUQ1F5BsrbtW",
+      "user_wH5PGq1Wm84UW6KrKCt6YCioWocmlffYkbadH6rN43H",
+      "user_wLTGFwSCgdUCzDBm9cv2wZpgatjuFEilgWT82csMWLr",
+      "user_xNKHgse6l4Vild8jtW9eJZNSDxJ2A8hANLnCRJ6Cjyb"
+    ]
+  },
+  "reviewed_live_transfers": [
+    {
+      "activity_id": "acti_ehoCb16lDnOlQsZ7qBwAB37X7qWJDEOUfpPqGUEhREw",
+      "call_id": "acti_ku3mm9l5LajV5tu0YGese4SR389upxyznunWnzyJBUY",
+      "lead_id": "lead_M542hmw7JhacL3tDIjwBvL5L72u7ZScOrDDUpHEaWIC",
+      "contact_id": "cont_SRfucytQeQeWBNRHp1cXAyy55FN0Pl6Z7997SWhFoph",
+      "closer_id": "user_wHm1vcLde4RExd3vv9UOjnms5Oz8ssXg8600mQuxMPb",
+      "setter_id": "user_v9fTG7jTVB8rfZuopqceim99v9DPqeWiUQ1F5BsrbtW",
+      "activity_at": "2026-11-16T20:29:59.829000+00:00",
+      "available_at": "2026-11-23T06:18:11.150000+00:00"
+    }
+  ],
+  "reviewed_calendar_closers": {
+    "acti_eeLfRyDw0FzPysP5rP2xvFmDEVhDrINfLdBfwL57wIl": {
+      "organizer_id": "user_v9fTG7jTVB8rfZuopqceim99v9DPqeWiUQ1F5BsrbtW",
+      "closer_id": "user_lUjlATIIgFg8mELa0GFzZUj0lG4Cs7PwQsxbi34I6Su",
+      "lead_id": "lead_90XuG0JNLl9edWzESZQmAzfo0Ygw49kGlBXLlWxquOh",
+      "created_at": "2026-11-19T16:39:14.763000+00:00",
+      "starts_at": "2026-11-23T16:00:00+00:00",
+      "google_event_id": "3jfruf775hjtrf6cg8dga0eu7r"
+    }
+  },
+  "version": "booked_calls.v2.21-verified-lane2-closer-calendar",
   "timezone": "America/Los_Angeles",
   "repeat_days": 30,
   "repeat_boundary": "A new qualifying credit is eligible only when scheduled-start time is strictly more than 720 elapsed hours after the prior non-canceled meeting.",
@@ -313,7 +359,7 @@
     },
     {
       "key": "tara_hall_vendingpreneurs_visionary_next_steps",
-      "pattern": "vendingpren[eu]+rs?\\s+visionary\\s*[-\u2013]?\\s*next\\s+steps",
+      "pattern": "vendingpren[eu]+rs?\\s+visionary\\s*[-–]?\\s*next\\s+steps",
       "setter_name": "Tara Hall",
       "setter_user_id": "user_eQU8NtY1DEGcWY0KikTakVlAxVG420UmEQGJV1I8UpV",
       "required_setter": null,
@@ -595,7 +641,7 @@
     "ariella_horizon_reference": "https://calendly.com/d/d3pd-kx9-c6d/vendingpreneurs-horizon-next-steps",
     "source_alias_revision": "User-approved alignment of yt, fb/facebook, ig, internal_webinar, website, and web with medium home; October 13, 2026. No Resource Tag or newsletter precedence change.",
     "source_recovery_revision": "User instruction: recover sources using only contact utm_source. No Resource Tag or utm_medium fallback, override, or conflict. Keep all-contact conflict review and established valid origin authority. October 13, 2026.",
-    "naria_navigator_title_revision": "Added Naria Torres title \u201cVendingpreneurs Navigator - Next Steps\u201d as a separate active Lane 2 mapping; November 2, 2026."
+    "naria_navigator_title_revision": "Added Naria Torres title “Vendingpreneurs Navigator - Next Steps” as a separate active Lane 2 mapping; November 2, 2026."
   },
   "repeat_reference_scope": "all_scheduled_close_meetings_for_lead",
   "repeat_basis": "scheduled_meeting_start_elapsed_30x24h",
@@ -636,6 +682,12 @@
     "user_SGISGe3kE7zhSm7LQgZ0Vrt7DKz5RVZ0JzFkI4S8llS",
     "user_1BdSGJ3dJ8llCciTSwvV9X8vHpBq2rHp4meX7Wlzsh0"
   ],
+  "wescale_partner_import": {
+    "lead_field_id": "cf_SblJx94NCVzjrxX1fq8dZcdlBG7UlJSzEVOkYxmWGV0",
+    "lead_field_value": "WeScale-Partner-Import",
+    "pipeline_id": "pipe_0dp0lMRsseGTfXJwaTGzJ8",
+    "won_status_id": "stat_x4U35dWAEe8luLlxvVuAvUGHlmTQlZglOdxuFcdNvG6"
+  },
   "excluded_lead_status_ids": [
     "stat_hWIGHjzyNpl4YjIFSFz3VK4fp2ny10SFJLKAihmo4KT",
     "stat_YV4ZngDB4IGjLjlOf0YTFEWuKZJ6fhNxVkzQkvKYfdB"
