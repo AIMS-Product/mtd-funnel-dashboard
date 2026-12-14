@@ -1,0 +1,72 @@
+## REPORT METADATA
+Report,Team Performance — Closers
+Start Date,2026-12-07
+End Date,2026-12-13
+Generated At,2026-12-14T08:48:37.417356-08:00
+Source Snapshot,Fresh exact V2 read-only custom-window capture
+Source SHA-256,5604c29c3a9fa748ab1f1d9874d12d374adaef8dd1a5e33ce0f66f10f69f661d
+Source Generated At,2026-12-14T08:48:37.417356-08:00
+Source Cutoff (exclusive),2026-12-14T00:00:00-08:00
+Timezone,America/Los_Angeles
+Booking Rules,booked_calls.v2.18-verified-vp-reassignment-facebook
+Closers,Christian Hartwell; Scott Seymour; Robin Perkins; Eric Piccione; Joe Vaughan; Shreya Bechra; Luke Herman; Ariella Irvine; Joe Dysert
+Booked Basis,Calls Occurred: qualifying scheduled calls with native Completed or No Show outcome
+Shown Basis,Native Completed meeting outcome; not First Call Show Up
+Qualified Basis,"Distinct qualified source/lead cohort, allocated once to the canonical appointment closer"
+Won / Revenue Basis,Included V2 opportunities by date_won and opportunity owner; independent of meeting dates
+Win Units,Opportunities; Rep/Manager may count distinct owner/lead wins instead
+MTD V2 Booked Difference,MTD V2 Total Booked is creation-date credits; compare this Booked to MTD V2 Calls Occurred
+Pipeline Snapshot,2026-12-14T08:48:37.417356-08:00
+Pipeline Basis,"Current open qualified leads owned within trailing 30 days; $7,000 × 20% per lead. Independent of report week."
+Revenue Goal Basis,"Booked (occurred calls) × 13% × $7,000"
+
+## TEAM KPI TILES
+Tile,Actual,Goal,% of Goal,Status,Numerator,Denominator,Definition
+Team Revenue Closed,"$75,482","$32,760",230%,On / Above Goal,8,36,"Date-won revenue; goal = occurred calls × 13% × $7,000"
+Team Pipeline,"$103,600","$840,000",12%,Below Goal,74,,"Saved trailing-30-day qualified-owner snapshot × $7,000 × 20%"
+Team Show Rate,61.1%,65.0%,94%,Below Goal,22,36,Native Completed ÷ Calls Occurred
+"Team Close Rate (Booked → Closed, Net)",22.2%,13.0%,171%,On / Above Goal,8,36,Date-won opportunities ÷ Calls Occurred
+Team Close Rate (Qualified → Closed),66.7%,20.0%,333%,On / Above Goal,8,12,Secondary ratio: date-won opportunities ÷ qualified leads
+
+## TEAM COUNTS
+Metric,Value
+Booked,36
+Showed,22
+Qualified,12
+Qual Rate (Qualified ÷ Booked),33.3%
+Open Qualified Opps (Closers),74
+"Pipeline (Gross, before 20%)","$518,000"
+Revenue Goal (Deals Needed),4.7
+Closed Won,8
+Avg Deal,"$9,435"
+
+## REP BREAKDOWN
+Rep,Revenue,Revenue Goal,% of Rev Goal,Closed Won,Avg Deal,Pipeline,Open Qualified Opps,Booked,Showed,Show %,Qualified,Qual %,"Close % (Booked → Closed, Net)",Close % (Qualified → Closed)
+Christian Hartwell,"$45,497","$7,280",625%,3,"$15,166","$44,800",32,8,4,50.0%,3,37.5%,37.5%,100.0%
+Scott Seymour,"$17,991","$7,280",247%,3,"$5,997","$18,200",13,8,6,75.0%,2,25.0%,37.5%,150.0%
+Joe Dysert,"$11,994","$10,010",120%,2,"$5,997","$11,200",8,11,7,63.6%,3,27.3%,18.2%,66.7%
+Ariella Irvine,$0,"$7,280",0%,0,—,"$16,800",12,8,5,62.5%,4,50.0%,0.0%,0.0%
+Joe Vaughan,$0,$910,0%,0,—,$0,0,1,0,0.0%,0,0.0%,0.0%,—
+Eric Piccione,$0,$0,—,0,—,"$1,400",1,0,0,—,0,—,—,—
+Luke Herman,$0,$0,—,0,—,$0,0,0,0,—,0,—,—,—
+Robin Perkins,$0,$0,—,0,—,"$11,200",8,0,0,—,0,—,—,—
+Shreya Bechra,$0,$0,—,0,—,$0,0,0,0,—,0,—,—,—
+EXCLUDED — Other / Non-Closer,"$5,997",$0,—,1,"$5,997",,,0,0,—,0,—,—,—
+TOTAL,"$75,482","$32,760",230%,8,"$9,435","$103,600",74,36,22,61.1%,12,33.3%,22.2%,66.7%
+
+## RECONCILIATION
+Metric,This Report — Closers,MTD V2 Same Snapshot — All Owners,Other / Non-Closer,Match Including Other
+Booked / Calls Occurred,36,36,0,YES
+Showed,22,22,0,YES
+Qualified,12,12,0,YES
+Closed Won,8,9,1,YES
+Revenue,75482.0,81479.0,5997.0,YES
+
+## DATA NOTES
+Source selection,Same saved V2 snapshot where available; no independent lead-field booking/show calculation
+Reporting windows,Compare identical start/end dates and Source Cutoff; a weekly report is not the current full MTD
+Excluded roster,Only the nine approved VP closers appear; other owners are audit-only
+Native definition differences,"Win opportunity/lead units, owner scope and trailing-30-day pipeline remain explicitly separate"
+
+## WARNINGS
+None
