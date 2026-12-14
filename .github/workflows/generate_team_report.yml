@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       start_date:
-        description: "Report start date (YYYY-MM-DD) — October onward uses aligned dashboard rules"
+        description: "Report start date (YYYY-MM-DD) — Pacific time, joint dashboard periods"
         required: true
         type: string
       end_date:
@@ -44,13 +44,13 @@ jobs:
       - name: Verify aligned reporting rules
         run: python3 -m unittest discover -s v2 -p 'test*.py' -q
 
-      - name: Fetch data and generate CSV
+      - name: Verify the joint Rep and MTD release and generate CSV
         env:
           CLOSE_API_KEY: ${{ secrets.CLOSE_API_KEY }}
           START: ${{ inputs.start_date }}
           END: ${{ inputs.end_date }}
         run: |
-          python3 -u generate_team_report.py \
+          python3 -u v2/joint_team_report.py \
             --start "$START" \
             --end "$END"
 
@@ -60,6 +60,7 @@ jobs:
           END: ${{ inputs.end_date }}
         run: |
           set -euo pipefail
+          [[ "$START" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$END" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -- "reports/team_report_${START}_${END}.csv"

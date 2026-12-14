@@ -207,7 +207,7 @@ def parse_close_datetime(value):
     return parsed.astimezone(PACIFIC)
 
 
-def fetch_open_qualified_by_closer(as_of=None):
+def fetch_open_qualified_by_closer(as_of=None, *, roster=None, get=None):
     """Open qualified book per closer — same query and exclusions as
     fetch_open_leads_per_rep() in the Sales Manager Dashboard scorecard, limited
     to leads whose Current Owner Since is within the trailing 30 days."""
@@ -223,15 +223,19 @@ def fetch_open_qualified_by_closer(as_of=None):
         "Current Owner Since outside 30 days": 0,
     }
     print(f"Fetching open qualified pipeline per closer (Current Owner Since ≥ {cutoff.isoformat()})...", flush=True)
-    for rep_name in CLOSERS:
+    for rep_name in (CLOSERS if roster is None else roster):
+        seen = set()
         n, skip = 0, 0
         while True:
-            data = close_get("lead/", {
+            data = (get or close_get)("lead/", {
                 "query":   f'"Lead Owner":"{rep_name}" "Qualified (Opp)":"Yes"',
                 "_fields": f"id,status_id,opportunities,custom.{CF_CURRENT_OWNER_SINCE}",
                 "_limit":  200, "_skip": skip,
             })
-            for lead in data.get("data", []):
+            for lead in data["data"]:
+                if lead["id"] in seen:
+                    continue
+                seen.add(lead["id"])
                 if lead.get("status_id") in PIPELINE_EXCLUDED_LEAD_STATUSES:
                     dropped["closed lead status"] += 1; continue
                 if any(o.get("pipeline_id") == PIPE_SALES and o.get("status_id") == STAT_WON

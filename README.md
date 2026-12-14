@@ -8,6 +8,19 @@ Live dashboard tracking month-to-date funnel performance across Close CRM — bo
 
 ---
 
+## Closer team report
+
+Run [Generate Team Performance Report](https://github.com/AIMS-Product/mtd-funnel-dashboard/actions/workflows/generate_team_report.yml) on main. Enter both inclusive dates in Pacific time. After a successful run, open [reports](reports/) and download the raw `team_report_YYYY-MM-DD_YYYY-MM-DD.csv` file. Check the source cutoff in the file, especially when you include today.
+
+The Action reads the active roster, first-call credit, outcomes and won opportunities from a single joint Rep Dashboard and MTD V2 release. Use the same dates and release when comparing results. Later calendar changes and reviewed credits can affect a rerun. The pipeline column uses a separate live snapshot of open qualified leads assigned in the last 30 days.
+
+- Unique booked leads include all first-call outcomes. Replacements keep the original slot. The producer deduplicates leads across the whole date range.
+- Calls occurred equals shows plus no-shows. Show rate uses those calls. The qualification column counts distinct qualified leads by source.
+- Total close rate divides wins by unique booked leads. Qualified close rate divides qualified wins by qualified shows. Sales count on their win date, so a rate can exceed 100%. A dash means there is no denominator.
+- The total includes the historical row. Pipeline covers active closers only.
+
+The feed covers the current month and the current and previous dashboard weeks. For older dates the Action checks the GitHub release following the end date. If one verified release cannot cover the period or totals disagree, the Action stops and leaves the last CSV intact. Releases before the date-range feed do not contain custom ranges.
+
 ## What It Tracks
 
 | Metric | Source |
